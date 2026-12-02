@@ -71,11 +71,11 @@
       background-color: rgba(255, 255, 255, 0.85);
     }
 
-    /* 修正 Safari / Chrome 橫向多頁列印（168mm 安全高度，防止自動拆出空白溢出頁） */
+    /* A3 橫向多頁列印設定（420mm x 297mm，安全單頁高度 256mm） */
     @media print {
       @page {
-        size: A4 landscape;
-        margin: 8mm;
+        size: A3 landscape;
+        margin: 10mm;
       }
       html, body {
         height: auto !important;
@@ -99,15 +99,15 @@
         break-after: page !important;
         page-break-inside: avoid !important;
         break-inside: avoid !important;
-        height: 168mm !important;
-        min-height: 168mm !important;
-        max-height: 168mm !important;
+        height: 256mm !important;
+        min-height: 256mm !important;
+        max-height: 256mm !important;
         width: 100% !important;
         border: 2px solid #cbd5e1 !important;
-        border-radius: 12px !important;
+        border-radius: 16px !important;
         box-shadow: none !important;
         margin: 0 !important;
-        padding: 24px 32px !important;
+        padding: 40px 56px !important;
         box-sizing: border-box !important;
         overflow: hidden !important;
         -webkit-print-color-adjust: exact !important;
@@ -117,6 +117,13 @@
         page-break-after: auto !important;
         break-after: auto !important;
       }
+      .slide-content-area {
+        max-width: 85% !important;
+      }
+      .slide-body-text {
+        font-size: 1.35rem !important;
+        line-height: 2 !important;
+      }
       [contenteditable="true"] {
         outline: none !important;
         border: none !important;
@@ -125,6 +132,9 @@
   </style>
 </head>
 <body class="bg-slate-50 min-h-screen text-slate-800">
+
+  <!-- 隱藏的共用的簡報本機選圖 input -->
+  <input type="file" id="slideImagePicker" accept="image/*" class="hidden">
 
   <!-- 登入視窗 -->
   <div id="loginModal" class="fixed inset-0 bg-slate-900/80 backdrop-blur-md flex items-center justify-center p-4 z-50">
@@ -198,9 +208,16 @@
             </div>
             <textarea id="content" rows="6" placeholder="填寫學到的概念、遇到的錯誤、解決方式或貼上程式碼..." required class="w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none"></textarea>
           </div>
+          
+          <!-- 本機選圖區（新增紀錄） -->
           <div>
-            <label class="block text-xs font-bold text-slate-600 mb-1">作品/執行截圖網址 (選填)</label>
-            <input type="url" id="imageUrl" placeholder="例如：https://i.imgur.com/xxx.jpg" class="w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+            <label class="block text-xs font-bold text-slate-600 mb-1">作品/執行截圖（從電腦選取，選填）</label>
+            <input type="file" id="imageFileInput" accept="image/*" onchange="handleFormImageSelect(this, 'new')" class="w-full text-xs text-slate-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer border rounded-lg p-1">
+            <input type="hidden" id="imageData">
+            <div id="newImagePreviewBox" class="hidden mt-2 relative bg-slate-50 p-2 rounded-lg border border-slate-200 text-center">
+              <img id="newImagePreview" src="" class="max-h-32 mx-auto rounded object-contain">
+              <button type="button" onclick="clearFormImage('new')" class="mt-1 text-[11px] text-red-500 hover:underline font-bold">✕ 移除圖片</button>
+            </div>
           </div>
 
           <button type="submit" id="submitBtn" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 rounded-lg transition-colors shadow-sm">儲存紀錄</button>
@@ -273,7 +290,7 @@
 
   <!-- 編輯舊筆記 Modal -->
   <div id="editModal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm hidden flex items-center justify-center p-4 z-50">
-    <div class="bg-white w-full max-w-md p-6 rounded-2xl shadow-2xl space-y-4">
+    <div class="bg-white w-full max-w-md p-6 rounded-2xl shadow-2xl space-y-4 max-h-[90vh] overflow-y-auto">
       <div class="flex justify-between items-center border-b pb-3">
         <h3 class="text-lg font-bold text-slate-900">✏️ 編輯學習紀錄</h3>
         <button onclick="closeEditModal()" class="text-slate-400 hover:text-slate-600 font-bold">✕</button>
@@ -308,9 +325,16 @@
           </div>
           <textarea id="editContent" rows="6" required class="w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none"></textarea>
         </div>
+        
+        <!-- 本機選圖區（編輯紀錄） -->
         <div>
-          <label class="block text-xs font-bold text-slate-600 mb-1">作品/執行截圖網址 (選填)</label>
-          <input type="url" id="editImageUrl" class="w-full px-3 py-2 border rounded-lg text-sm focus:ring-2 focus:ring-indigo-500 outline-none">
+          <label class="block text-xs font-bold text-slate-600 mb-1">更換/新增作品截圖（從電腦選取，選填）</label>
+          <input type="file" id="editImageFileInput" accept="image/*" onchange="handleFormImageSelect(this, 'edit')" class="w-full text-xs text-slate-500 file:mr-2 file:py-1.5 file:px-3 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-indigo-50 file:text-indigo-700 hover:file:bg-indigo-100 cursor-pointer border rounded-lg p-1">
+          <input type="hidden" id="editImageData">
+          <div id="editImagePreviewBox" class="hidden mt-2 relative bg-slate-50 p-2 rounded-lg border border-slate-200 text-center">
+            <img id="editImagePreview" src="" class="max-h-32 mx-auto rounded object-contain">
+            <button type="button" onclick="clearFormImage('edit')" class="mt-1 text-[11px] text-red-500 hover:underline font-bold">✕ 移除圖片</button>
+          </div>
         </div>
 
         <div class="flex gap-2 pt-2">
@@ -389,7 +413,7 @@
 
       <!-- 操作提示列 -->
       <div class="bg-amber-50 border-b border-amber-200 px-4 py-1.5 text-xs text-amber-900 flex justify-between items-center no-print">
-        <span>💡 <strong>Canva 自由編輯模式：</strong>直接點擊任何文字即可改字；列印時請選「橫向」、「所有頁面」、勾選「列印背景」並取消「列印標頭和註腳」。</span>
+        <span>💡 <strong>Canva 自由編輯模式：</strong>直接點擊任何文字即可改字，點右上角「🖼️ 插圖」可直接從電腦選取照片；列印時請選「<strong>A3</strong>」、「<strong>橫向</strong>」、勾選「<strong>列印背景</strong>」並取消「列印標頭和註腳」。</span>
       </div>
 
       <!-- 簡報畫布區 -->
@@ -399,7 +423,7 @@
 
   <script>
     // ⚠️ 請將此處替換為你自己的 Google Apps Script Web App 網址
-    const API_URL = "https://script.google.com/macros/s/AKfycbyGp5SXGlgZXysFijKsKsQSTZsNMeXiOkvu18_1AYfRgJm8VYmhhbEpmV-b4MxnWY-P/exec";
+    const API_URL = "https://script.google.com/macros/s/AKfycbzwZqTVdU7rTZVKEpxnN3zwnu7W-TD-SC8qZztW4OvcIs1ExtyNRg16PZfhnRiIuvA7/exec";
 
     let currentMode = 'login';
     let currentUser = '';
@@ -407,6 +431,7 @@
     let userLogs = [];
     let activeSubject = 'ALL';
     let myChart = null;
+    let currentTargetSlide = null;
 
     const GUIDED_TEMPLATE = 
 `【學習動機/目標】
@@ -425,6 +450,100 @@
 • `;
 
     document.getElementById('date').valueAsDate = new Date();
+
+    // 自動圖片壓縮與轉碼工具（確保可直接存入 Google 試算表且不超過儲存格字元上限）
+    function compressImageToBase64(file, maxWidth = 800, quality = 0.72) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = (event) => {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            let width = img.width;
+            let height = img.height;
+
+            if (width > maxWidth) {
+              height = Math.round((height * maxWidth) / width);
+              width = maxWidth;
+            }
+
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, width, height);
+            ctx.drawImage(img, 0, 0, width, height);
+
+            // 逐步微調壓縮率，確保輸出字串小於 42,000 字元（試算表上限 50,000）
+            let currentQuality = quality;
+            let dataUrl = canvas.toDataURL('image/jpeg', currentQuality);
+            while (dataUrl.length > 42000 && currentQuality > 0.25) {
+              currentQuality -= 0.1;
+              dataUrl = canvas.toDataURL('image/jpeg', currentQuality);
+            }
+            resolve(dataUrl);
+          };
+          img.onerror = reject;
+          img.src = event.target.result;
+        };
+        reader.onerror = reject;
+        reader.readAsDataURL(file);
+      });
+    }
+
+    // 處理表單本機選圖（新增 / 編輯共用）
+    async function handleFormImageSelect(input, mode) {
+      const file = input.files[0];
+      if (!file) return;
+
+      const dataInput = document.getElementById(mode === 'edit' ? 'editImageData' : 'imageData');
+      const previewBox = document.getElementById(mode === 'edit' ? 'editImagePreviewBox' : 'newImagePreviewBox');
+      const previewImg = document.getElementById(mode === 'edit' ? 'editImagePreview' : 'newImagePreview');
+
+      try {
+        const compressedBase64 = await compressImageToBase64(file, 760, 0.72);
+        dataInput.value = compressedBase64;
+        previewImg.src = compressedBase64;
+        previewBox.classList.remove('hidden');
+      } catch (err) {
+        alert("圖片讀取失敗，請改選其他圖片檔案。");
+      }
+    }
+
+    function clearFormImage(mode) {
+      const fileInput = document.getElementById(mode === 'edit' ? 'editImageFileInput' : 'imageFileInput');
+      const dataInput = document.getElementById(mode === 'edit' ? 'editImageData' : 'imageData');
+      const previewBox = document.getElementById(mode === 'edit' ? 'editImagePreviewBox' : 'newImagePreviewBox');
+      const previewImg = document.getElementById(mode === 'edit' ? 'editImagePreview' : 'newImagePreview');
+
+      fileInput.value = '';
+      dataInput.value = '';
+      previewImg.src = '';
+      previewBox.classList.add('hidden');
+    }
+
+    // 監聽簡報編輯器本機選圖
+    document.getElementById('slideImagePicker').addEventListener('change', async function() {
+      const file = this.files[0];
+      if (!file || !currentTargetSlide) return;
+
+      try {
+        const dataUrl = await compressImageToBase64(file, 1000, 0.8);
+        const contentBox = currentTargetSlide.querySelector('.slide-content-area');
+        const imgWrapper = document.createElement('div');
+        imgWrapper.className = "mt-4 flex flex-col items-center relative group";
+        imgWrapper.innerHTML = `
+          <img src="${dataUrl}" class="max-h-56 rounded-xl border border-slate-200 shadow-sm object-contain">
+          <button onclick="this.parentElement.remove()" class="no-print mt-1 text-[11px] text-red-500 hover:underline">移除此圖片</button>
+        `;
+        contentBox.appendChild(imgWrapper);
+      } catch (err) {
+        alert("插入圖片失敗，請重試。");
+      } finally {
+        this.value = '';
+        currentTargetSlide = null;
+      }
+    });
 
     const newlyRegisteredUser = sessionStorage.getItem('new_registered_user');
     const newlyRegisteredPin = sessionStorage.getItem('new_registered_pin');
@@ -558,7 +677,7 @@
 
       const script = document.createElement('script');
       script.id = 'jsonpScript';
-      script.src = `${API_URL}?userName=${encodeURIComponent(currentUser)}&pinCode=${encodeURIComponent(currentPin)}&callback=handleApiResponse&v=9&t=${Date.now()}`;
+      script.src = `${API_URL}?userName=${encodeURIComponent(currentUser)}&pinCode=${encodeURIComponent(currentPin)}&callback=handleApiResponse&v=11&t=${Date.now()}`;
       document.body.appendChild(script);
     }
 
@@ -702,7 +821,21 @@
       document.getElementById('editDuration').value = log.duration || '';
       document.getElementById('editScore').value = log.score !== undefined ? log.score : '';
       document.getElementById('editContent').value = log.content || '';
-      document.getElementById('editImageUrl').value = log.imageUrl || '';
+      
+      document.getElementById('editImageFileInput').value = '';
+      const editImgData = document.getElementById('editImageData');
+      const editPreviewBox = document.getElementById('editImagePreviewBox');
+      const editPreviewImg = document.getElementById('editImagePreview');
+
+      if (log.imageUrl) {
+        editImgData.value = log.imageUrl;
+        editPreviewImg.src = log.imageUrl;
+        editPreviewBox.classList.remove('hidden');
+      } else {
+        editImgData.value = '';
+        editPreviewImg.src = '';
+        editPreviewBox.classList.add('hidden');
+      }
 
       document.getElementById('editModal').classList.remove('hidden');
     }
@@ -730,7 +863,7 @@
             duration: document.getElementById('editDuration').value,
             score: document.getElementById('editScore').value,
             content: document.getElementById('editContent').value,
-            imageUrl: document.getElementById('editImageUrl').value.trim(),
+            imageUrl: document.getElementById('editImageData').value,
             userName: currentUser,
             pinCode: currentPin
           })
@@ -828,7 +961,7 @@
     function getSlideToolbar() {
       return `
         <div class="slide-controls absolute top-3 right-3 flex items-center gap-1 bg-white/90 backdrop-blur border border-slate-200 px-2 py-1 rounded-lg shadow-sm no-print text-[11px] font-bold text-slate-600">
-          <button onclick="insertImageToSlide(this)" title="插入圖片網址" class="hover:text-indigo-600 px-1.5 py-0.5 rounded hover:bg-slate-100">🖼️ 插圖</button>
+          <button onclick="insertImageToSlide(this)" title="從電腦選取圖片插入此頁" class="hover:text-indigo-600 px-1.5 py-0.5 rounded hover:bg-slate-100">🖼️ 插圖</button>
           <button onclick="toggleFontSize(this)" title="切換字體大小" class="hover:text-indigo-600 px-1.5 py-0.5 rounded hover:bg-slate-100">🔠 字級</button>
           <span class="text-slate-300">|</span>
           <button onclick="moveSlide(this, -1)" title="往上移一頁" class="hover:text-indigo-600 px-1 py-0.5 rounded hover:bg-slate-100">⬆️</button>
@@ -882,18 +1015,10 @@
       }
     }
 
+    // 點擊簡報頁面的「🖼️ 插圖」直接開啟電腦檔案總管選圖片
     function insertImageToSlide(btn) {
-      const url = prompt("請輸入要插入這頁的圖片網址 (例如 https://i.imgur.com/xxx.jpg)：");
-      if (!url || !url.trim()) return;
-      const slide = btn.closest('.slide-page');
-      const contentBox = slide.querySelector('.slide-content-area');
-      const imgWrapper = document.createElement('div');
-      imgWrapper.className = "mt-4 flex flex-col items-center relative group";
-      imgWrapper.innerHTML = `
-        <img src="${url.trim()}" class="max-h-44 rounded-xl border border-slate-200 shadow-sm object-contain">
-        <button onclick="this.parentElement.remove()" class="no-print mt-1 text-[11px] text-red-500 hover:underline">移除此圖片</button>
-      `;
-      contentBox.appendChild(imgWrapper);
+      currentTargetSlide = btn.closest('.slide-page');
+      document.getElementById('slideImagePicker').click();
     }
 
     function addNewBlankSlide() {
@@ -907,7 +1032,7 @@
             <span contenteditable="true" class="text-3xl">✨</span>
             <h2 contenteditable="true" class="slide-accent text-3xl font-black">自訂章節標題（點擊修改）</h2>
           </div>
-          <div contenteditable="true" class="slide-body-text text-lg text-slate-700 leading-loose whitespace-pre-line bg-white/75 p-5 rounded-2xl">點擊這裡自由輸入你想補充的文字內容、成果說明或圖片...</div>
+          <div contenteditable="true" class="slide-body-text text-lg text-slate-700 leading-loose whitespace-pre-line bg-white/75 p-5 rounded-2xl">點擊這裡自由輸入你想補充的文字內容，或按右上角「🖼️ 插圖」從電腦選取圖片...</div>
         </div>
       `;
       container.appendChild(newSlide);
@@ -1028,8 +1153,8 @@
         return `
           <div class="slide-page">
             ${getSlideToolbar()}
-            <div class="slide-content-area w-full">
-              <div class="flex justify-between items-center border-b-2 border-slate-300/60 pb-3 mb-4">
+            <div class="slide-content-area w-full mx-auto">
+              <div class="flex justify-between items-center border-b-2 border-slate-300/60 pb-3 mb-5">
                 <div>
                   <span contenteditable="true" class="slide-accent text-xs font-bold tracking-widest uppercase">05 作品與實作呈現 • 第 ${idx + 1} 項</span>
                   <h2 contenteditable="true" class="text-2xl font-black text-slate-800 mt-0.5">${titleLine}</h2>
@@ -1041,10 +1166,10 @@
               </div>
 
               <div class="grid ${log.imageUrl ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-1'} gap-6 items-center">
-                <div contenteditable="true" class="bg-slate-900 text-emerald-300 font-mono text-xs p-4 rounded-xl shadow-inner whitespace-pre-wrap leading-relaxed max-h-56 overflow-y-auto">${log.content}</div>
+                <div contenteditable="true" class="bg-slate-900 text-emerald-300 font-mono text-sm p-5 rounded-xl shadow-inner whitespace-pre-wrap leading-relaxed max-h-72 overflow-y-auto">${log.content}</div>
                 ${log.imageUrl ? `
                   <div class="flex flex-col items-center justify-center bg-white p-3 rounded-xl border border-slate-200 shadow-sm">
-                    <img src="${log.imageUrl}" alt="作品成果" class="max-h-48 rounded-lg object-contain">
+                    <img src="${log.imageUrl}" alt="作品成果" class="max-h-64 rounded-lg object-contain">
                     <span contenteditable="true" class="text-[11px] text-slate-400 mt-2">▲ 作品實作與執行結果畫面</span>
                   </div>
                 ` : ''}
@@ -1091,48 +1216,48 @@
         <!-- 第 3 頁：動機 -->
         <div class="slide-page">
           ${getSlideToolbar()}
-          <div class="slide-content-area max-w-2xl mx-auto w-full space-y-4">
+          <div class="slide-content-area max-w-2xl mx-auto w-full space-y-5">
             <div class="flex items-center gap-3">
               <span contenteditable="true" class="text-3xl">🔍</span>
               <h2 contenteditable="true" class="slide-accent text-3xl font-black">動機</h2>
             </div>
-            <div contenteditable="true" class="slide-body-text text-lg text-slate-700 leading-loose whitespace-pre-line bg-white/80 p-5 rounded-2xl">${motivation}</div>
+            <div contenteditable="true" class="slide-body-text text-lg text-slate-700 leading-loose whitespace-pre-line bg-white/80 p-6 rounded-2xl">${motivation}</div>
           </div>
         </div>
 
         <!-- 第 4 頁：學習過程 -->
         <div class="slide-page">
           ${getSlideToolbar()}
-          <div class="slide-content-area max-w-2xl mx-auto w-full space-y-4">
+          <div class="slide-content-area max-w-2xl mx-auto w-full space-y-5">
             <div class="flex items-center gap-3">
               <span contenteditable="true" class="text-3xl">📚</span>
               <h2 contenteditable="true" class="slide-accent text-3xl font-black">學習過程</h2>
             </div>
-            <div contenteditable="true" class="slide-body-text text-lg text-slate-700 leading-loose whitespace-pre-line bg-white/80 p-5 rounded-2xl">${process}</div>
+            <div contenteditable="true" class="slide-body-text text-lg text-slate-700 leading-loose whitespace-pre-line bg-white/80 p-6 rounded-2xl">${process}</div>
           </div>
         </div>
 
         <!-- 第 5 頁：遭遇困難 -->
         <div class="slide-page">
           ${getSlideToolbar()}
-          <div class="slide-content-area max-w-2xl mx-auto w-full space-y-4">
+          <div class="slide-content-area max-w-2xl mx-auto w-full space-y-5">
             <div class="flex items-center gap-3">
               <span contenteditable="true" class="text-3xl">💻</span>
               <h2 contenteditable="true" class="slide-accent text-3xl font-black">遭遇困難</h2>
             </div>
-            <div contenteditable="true" class="slide-body-text text-lg text-slate-700 leading-loose whitespace-pre-line bg-white/80 p-5 rounded-2xl">${difficulty}</div>
+            <div contenteditable="true" class="slide-body-text text-lg text-slate-700 leading-loose whitespace-pre-line bg-white/80 p-6 rounded-2xl">${difficulty}</div>
           </div>
         </div>
 
         <!-- 第 6 頁：克服阻礙 -->
         <div class="slide-page">
           ${getSlideToolbar()}
-          <div class="slide-content-area max-w-2xl mx-auto w-full space-y-4">
+          <div class="slide-content-area max-w-2xl mx-auto w-full space-y-5">
             <div class="flex items-center gap-3">
               <span contenteditable="true" class="text-3xl">⌨️</span>
               <h2 contenteditable="true" class="slide-accent text-3xl font-black">克服阻礙</h2>
             </div>
-            <div contenteditable="true" class="slide-body-text text-lg text-slate-700 leading-loose whitespace-pre-line bg-white/80 p-5 rounded-2xl">${solution}</div>
+            <div contenteditable="true" class="slide-body-text text-lg text-slate-700 leading-loose whitespace-pre-line bg-white/80 p-6 rounded-2xl">${solution}</div>
           </div>
         </div>
 
@@ -1142,12 +1267,12 @@
         <!-- 倒數第 2 頁：心得與反思 -->
         <div class="slide-page">
           ${getSlideToolbar()}
-          <div class="slide-content-area max-w-2xl mx-auto w-full space-y-4">
+          <div class="slide-content-area max-w-2xl mx-auto w-full space-y-5">
             <div class="flex items-center gap-3">
               <span contenteditable="true" class="text-3xl">💡</span>
               <h2 contenteditable="true" class="slide-accent text-3xl font-black">心得與反思</h2>
             </div>
-            <div contenteditable="true" class="slide-body-text text-lg text-slate-700 leading-loose whitespace-pre-line bg-white/80 p-5 rounded-2xl">${reflection}</div>
+            <div contenteditable="true" class="slide-body-text text-lg text-slate-700 leading-loose whitespace-pre-line bg-white/80 p-6 rounded-2xl">${reflection}</div>
           </div>
         </div>
 
@@ -1165,7 +1290,6 @@
       document.getElementById('reportModal').classList.remove('hidden');
     }
 
-    // 專用列印函數：複製所有簡報頁至獨立列印層，解決 Safari / Chrome 截斷頁數問題
     function printSlides() {
       let printArea = document.getElementById('printArea');
       if (!printArea) {
@@ -1221,7 +1345,7 @@
             duration: document.getElementById('duration').value,
             score: document.getElementById('score').value,
             content: document.getElementById('content').value,
-            imageUrl: document.getElementById('imageUrl').value.trim(),
+            imageUrl: document.getElementById('imageData').value,
             userName: currentUser,
             pinCode: currentPin
           })
@@ -1231,7 +1355,7 @@
         document.getElementById('duration').value = '';
         document.getElementById('score').value = '';
         document.getElementById('content').value = '';
-        document.getElementById('imageUrl').value = '';
+        clearFormImage('new');
 
         alert(`🎉 紀錄已成功儲存！`);
         setTimeout(fetchLogs, 1500);
